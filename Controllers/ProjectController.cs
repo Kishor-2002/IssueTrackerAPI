@@ -3,6 +3,7 @@ using IssueTrackerAPI.Models;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using System.ComponentModel.DataAnnotations;
 
 
 [ApiController]
@@ -16,16 +17,15 @@ public class ProjectController : ControllerBase
         _context = context;
     }
 
-    [Authorize(Roles = "admin")] // 👈 Apply here
-    //[HttpPost("create")]
-    [HttpPost]
-    public async Task<IActionResult> Create(ProjectDTO projectDto)
+    [Authorize(Roles = "admin")] 
+    [HttpPost("create")]
+    public async Task<IActionResult> Create(ProjectCreateDTO projectDto)
     {
         try
         {
             if(string.IsNullOrWhiteSpace(projectDto.Name))
             {
-                throw new Exception("Project name cannot be empty.");
+                throw new Exception("Project name cannot be empty."+projectDto.Name +"Name");
             }
             if(_context.Projects.Any(p => p.Name == projectDto.Name))
             {
@@ -40,25 +40,63 @@ public class ProjectController : ControllerBase
             return Ok(project);
         }catch (Exception ex)
         {
-            return BadRequest($"Given project name already exists : {ex.Message}");
+            return BadRequest($"Message : {ex.Message}");
         }
 
     }
-    [Authorize] // 👈 Apply here
-    [HttpPatch("{projectId}/tickets")]
-    public async Task<IActionResult> GetTicketsByProject([FromRoute] int projectId )
+    [Authorize] 
+    [HttpGet("{projectId}/tickets")]
+    public async Task<IActionResult> GetTicketsByProject(int projectId )
     {
-        //var projectId = HttpContext.Request.ro["projectId"];
-        var tickets = _context.Tickets
-                    .Include(t => t.Project)
-                    .Include(t => t.AssignedTo)
-                    .Where(x => x.ProjectId == projectId).ToList();
-        return Ok(tickets);
+
+        var project = await _context.Projects
+            .Include(p => p.Tickets)
+            .ThenInclude(t => t.AssignedTo)
+            .FirstOrDefaultAsync(p => p.Id == projectId);
+        if(project == null)
+        {
+            return NotFound($"Project with ID {projectId} not found.");
+        }
+        var response = new
+        {
+            projectName = project.Name,
+            tickets = project.Tickets.Select(t => new
+            {
+                t.Id,
+                t.Title,
+                t.Description,
+                AssignedTo = t.AssignedTo?.Name
+            })
+        };  
+        return Ok(response);
     }
-    [Authorize] // Any logged-in user can access this
+    [Authorize] 
     [HttpGet]
-    public IActionResult GetProjects()
+    public async Task<IActionResult> GetProjects()
     {
-        return Ok(_context.Projects.ToList());
+        try
+        {
+            var projects = _context.Projects
+                            .Include(x=>x.Tickets)
+                            .ToListAsync();
+            var response = new
+            {
+                StatusCode = 200,
+                Message = "Projects retrieved successfully",
+                TimestampAttribute = DateTime.UtcNow,
+                projects
+            };
+            return Ok(response);
+        }
+        catch (Exception ex)
+        {
+            return BadRequest(new
+            {
+                StatusCode = 500,
+                Message = "An error occurred while retrieving projects",
+                Error = ex.Message,
+                TimestampAttribute = DateTime.UtcNow
+            });
+        }
     }
 }

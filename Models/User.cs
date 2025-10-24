@@ -1,3 +1,4 @@
+
 namespace IssueTrackerAPI.Models
 {
     public class User

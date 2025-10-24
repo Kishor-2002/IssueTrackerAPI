@@ -1,16 +1,16 @@
+using IssueTrackerAPI.DTOs;
+using IssueTrackerAPI.Models; //Encoding
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using IssueTrackerAPI.DTOs;
-using System.Security.Claims;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using System.IdentityModel.Tokens.Jwt;
+using System.Security.Claims;
 using System.Text;
-using IssueTrackerAPI.Models; //Encoding
-//using BCrypt.Net-Next; - forbcrypt
 
 
 [ApiController]
-[Route("auth")]
+[Route("auth/")]
 public class AuthController : ControllerBase
 {
     private readonly AppDbContext _context;
@@ -26,6 +26,11 @@ public class AuthController : ControllerBase
     public async Task<IActionResult> Register(UserDTO request)
     {
         var hashedPassword = BCrypt.Net.BCrypt.HashPassword(request.Password);
+
+        if (await _context.Users.AnyAsync(u => u.Email == request.Email))
+        {
+            return BadRequest("Email already exists");
+        }
 
         var user = new User
         {
