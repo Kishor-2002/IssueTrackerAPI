@@ -1,10 +1,11 @@
 ﻿using IssueTrackerAPI.Models;
+using System.ComponentModel.DataAnnotations;
 
 namespace IssueTrackerAPI.DTOs
 {
     public class ProjectDTO
     {
-        public int Id;
+        [Required]
         public string Name;
         public List<Ticket> Tickets;
     }
