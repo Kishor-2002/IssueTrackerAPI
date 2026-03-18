@@ -1,7 +1,7 @@
-﻿namespace IssueTrackerAPI.DTOs
+namespace IssueTrackerAPI.DTOs
 {
     public class UpdateStatusDTO
     {
-        public string Status { get; set; } // ToDo, InProgress, Done
+        public string Status { get; set; } = string.Empty;
     }
 }

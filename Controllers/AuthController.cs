@@ -1,80 +1,54 @@
 using IssueTrackerAPI.DTOs;
-using IssueTrackerAPI.Models; //Encoding
-using Microsoft.AspNetCore.Authorization;
+using IssueTrackerAPI.Services;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using Microsoft.IdentityModel.Tokens;
-using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
-using System.Text;
 
 
 [ApiController]
 [Route("auth/")]
 public class AuthController : ControllerBase
 {
-    private readonly AppDbContext _context;
-    private readonly IConfiguration _config;
+    private readonly IAuthService _authService;
 
-    public AuthController(AppDbContext context, IConfiguration config)
+    public AuthController(IAuthService authService)
     {
-        _context = context;
-        _config = config;
+        _authService = authService;
     }
-
+    [HttpGet("debug")]
+    public IActionResult Debug()
+    {
+        return Ok(new
+        {
+            IsAuth = User.Identity?.IsAuthenticated,
+            Name = User.Identity?.Name,
+            Role = User.Claims.FirstOrDefault(c => c.Type == ClaimTypes.Role)?.Value
+        });
+    }
     [HttpPost("register")]
     public async Task<IActionResult> Register(UserDTO request)
     {
-        var hashedPassword = BCrypt.Net.BCrypt.HashPassword(request.Password);
-
-        if (await _context.Users.AnyAsync(u => u.Email == request.Email))
+        try
         {
-            return BadRequest("Email already exists");
+            await _authService.RegisterAsync(request, HttpContext.RequestAborted);
+            return Ok("User registered successfully");
         }
-
-        var user = new User
+        catch (InvalidOperationException ex)
         {
-            Name = request.Name,
-            Email = request.Email,
-            PasswordHash = hashedPassword,
-            Role = request.Role
-        };
-
-        _context.Users.Add(user);
-        await _context.SaveChangesAsync();
-
-        return Ok("User registered successfully");
+            return BadRequest(ex.Message);
+        }
     }
 
     [HttpPost("login")]
-    public IActionResult Login(LoginDTO request)
+    public async Task<IActionResult> Login(LoginDTO request)
     {
-        var user = _context.Users.SingleOrDefault(u => u.Email == request.Email);
-        if (user == null || !BCrypt.Net.BCrypt.Verify(request.Password, user.PasswordHash))
+        try
         {
-            return Unauthorized("Invalid credentials");
+            var token = await _authService.LoginAsync(request, HttpContext.RequestAborted);
+            return Ok(new { token });
         }
-
-        var token = CreateJwtToken(user);
-        return Ok(new { token });
-    }
-
-    private string CreateJwtToken(User user)
-    {
-        var claims = new[] {
-            new Claim(ClaimTypes.Name, user.Email),
-            new Claim(ClaimTypes.Role, user.Role)
-        };
-
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]));
-        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
-
-        var token = new JwtSecurityToken(
-            claims: claims,
-            expires: DateTime.Now.AddHours(2),
-            signingCredentials: creds
-        );
-
-        return new JwtSecurityTokenHandler().WriteToken(token);
+        catch (UnauthorizedAccessException ex)
+        {
+            return Unauthorized(ex.Message);
+        }
     }
 }

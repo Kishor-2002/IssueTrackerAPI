@@ -1,4 +1,4 @@
-﻿using IssueTrackerAPI.Models;
+using IssueTrackerAPI.Models;
 using System.ComponentModel.DataAnnotations;
 
 namespace IssueTrackerAPI.DTOs
@@ -6,7 +6,7 @@ namespace IssueTrackerAPI.DTOs
     public class ProjectDTO
     {
         [Required]
-        public string Name;
-        public List<Ticket> Tickets;
+        public string Name { get; set; } = string.Empty;
+        public List<Ticket> Tickets { get; set; } = new();
     }
 }
