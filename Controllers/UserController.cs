@@ -1,18 +1,17 @@
-﻿using IssueTrackerAPI.DTOs;
-using IssueTrackerAPI.Models;
+using IssueTrackerAPI.DTOs;
+using IssueTrackerAPI.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
 
 [ApiController]
 [Route("api/users")]
 public class UserController : ControllerBase
 {
-    private readonly AppDbContext _context;
+    private readonly IUserService _users;
 
-    public UserController(AppDbContext context)
+    public UserController(IUserService users)
     {
-        _context = context;
+        _users = users;
     }
 
 
@@ -20,38 +19,15 @@ public class UserController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetUsers()
     {
-        var users = await _context.Users
-            .Select(u => new
-            {
-                u.Id,
-                u.Name,
-                u.Email,
-                u.Role
-            })
-            .ToListAsync();
-
+        var users = await _users.GetUsersAsync(HttpContext.RequestAborted);
         return Ok(users);
     }
+    [Authorize]
     [HttpGet("{userId}/tickets")]
     public async Task<IActionResult> GetTicketByUser(int userId)
     {
-        var ticket = await _context.Tickets
-            .Include(t => t.Project)
-            .Include(t => t.AssignedTo)
-            .FirstOrDefaultAsync(t => t.AssignedToId == userId);
-
-        if (ticket == null) return NotFound();
-
-        var response = new TicketResponseDTO
-        {
-            Id = ticket.Id,
-            Title = ticket.Title,
-            Status = ticket.Status,
-            ProjectName = ticket?.Project?.Name,
-            AssignedToEmail = ticket?.AssignedTo?.Email
-        };
-
-        return Ok(response);
+        var ticket = await _users.GetFirstTicketByUserAsync(userId, HttpContext.RequestAborted);
+        return ticket == null ? NotFound() : Ok(ticket);
     }
 }
 

@@ -1,4 +1,4 @@
-﻿using System.Text.Json.Serialization;
+using System.Text.Json.Serialization;
 
 namespace IssueTrackerAPI.Models
 {
@@ -7,9 +7,9 @@ namespace IssueTrackerAPI.Models
         public int Id { get; set; }
         public int TicketId { get; set; }
         [JsonIgnore]
-        public Ticket Ticket { get; set; }
-        public string Content { get; set; }
-        public string Author { get; set; }
+        public Ticket? Ticket { get; set; }
+        public string Content { get; set; } = string.Empty;
+        public string Author { get; set; } = string.Empty;
         public DateTime CreatedAt { get; set; }
     }
 
